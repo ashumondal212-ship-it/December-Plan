@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12343B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Weekly Production Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F2;--surface:#FFFFFF;--ink:#10242A;--muted:#5B6B70;--line:#D9E0E2;
+  --brand:#12343B;--bar:#1F6F78;--track:#DCE4E6;
+  --good:#2E7D4F;--warn:#9A6A12;--bad:#B8372B;
+  --good-bg:#E3F2E9;--warn-bg:#FBF0D9;--bad-bg:#F9E3E0;--neutral-bg:#E8EDEE;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0D1518;--surface:#152227;--ink:#E8EFF0;--muted:#8FA3A8;--line:#26373D;
+    --brand:#0F2A30;--bar:#3FA7B0;--track:#22343A;
+    --good:#5CC48B;--warn:#E3AB45;--bad:#EE776B;
+    --good-bg:#17332A;--warn-bg:#3A2F16;--bad-bg:#3B1E1B;--neutral-bg:#1E2F35;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.4;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+
+.top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 12px}
+.top h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:24px;line-height:1.1}
+.top p{font-size:13px;opacity:.8}
+#refresh{background:rgba(255,255,255,.14);border:0;border-radius:10px;width:42px;height:42px;display:grid;place-items:center;color:#fff;cursor:pointer}
+#refresh svg{width:20px;height:20px}
+#refresh.spin svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#refresh.spin svg{animation:none}}
+
+#banner{background:var(--warn-bg);color:var(--warn);font-size:14px;padding:8px 16px;border-bottom:1px solid var(--line)}
+main{max-width:720px;margin:0 auto;padding:14px 14px 0}
+section{margin-bottom:22px}
+h2{font-size:17px;font-weight:600;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+
+.hero{background:var(--brand);color:#fff;border-radius:18px;padding:18px 18px 16px}
+.hero .big{font-size:76px;font-weight:700;line-height:.9}
+.hero .pct{font-size:28px;font-weight:600;margin-left:2px}
+.hero p{font-size:15px;margin-top:6px}
+.hero .small{font-size:13px;opacity:.78;margin-top:10px}
+.hero .bar{background:rgba(255,255,255,.2);margin-top:14px;height:10px}
+.hero .bar i{background:#fff}
+.hero .bar b{background:#F2B544;width:3px}
+
+.bar{position:relative;height:8px;background:var(--track);border-radius:5px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:5px;transition:width .4s}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.75}
+
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi small{display:block;color:var(--muted);font-size:13px}
+.kpi .num{font-size:30px;font-weight:600;line-height:1.1}
+.kpi .unit{font-size:14px;color:var(--muted);margin-left:3px;font-family:"Barlow",sans-serif}
+
+.wkchart{position:relative;height:120px;display:flex;gap:12px;align-items:flex-end;padding-top:6px}
+.wkcol{flex:1;height:100%;display:flex;align-items:flex-end}
+.wkcol i{display:block;width:100%;background:var(--bar);border-radius:6px 6px 0 0;min-height:2px}
+.wkline{position:absolute;left:0;right:0;border-top:2px dashed var(--warn)}
+.wkline span{position:absolute;right:0;top:-20px;font-size:12px;color:var(--warn);background:var(--surface);padding:0 4px}
+.wklabels{display:flex;gap:12px;margin-top:6px}
+.wklabels div{flex:1;text-align:center;font-size:13px;color:var(--muted)}
+.wklabels .num{display:block;font-size:20px;color:var(--ink);font-weight:600}
+
+.prow{padding:12px 0;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0;padding-bottom:0}.prow:first-child{padding-top:0}
+.prow .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:8px}
+.prow .nm{font-weight:600}
+.prow .vals{font-size:14px;color:var(--muted)}
+.prow .vals .num{color:var(--ink);font-size:18px;font-weight:600}
+
+.alert{padding:12px 0;border-bottom:1px solid var(--line)}
+.alert:last-child{border-bottom:0;padding-bottom:0}.alert:first-child{padding-top:0}
+.alert h3{font-size:15px;font-weight:600}
+.alert p{font-size:13px;color:var(--muted)}
+
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{font-size:12.5px;font-weight:500;border-radius:999px;padding:2px 9px;background:var(--neutral-bg);color:var(--muted);white-space:nowrap}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+
+.pcard{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer}
+.pcard .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.pcard h3{font-size:17px;font-weight:600}
+.pcard .num.ach{font-size:26px;font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.grid3 small{display:block;color:var(--muted);font-size:12.5px}
+.grid3 .num{font-size:20px;font-weight:600}
+
+.filters{position:sticky;top:calc(66px + env(safe-area-inset-top,0px));z-index:4;background:var(--bg);padding:6px 0 10px}
+.filters input,.filters select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.chips{display:flex;gap:8px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+#count{font-size:13px;color:var(--muted);margin-top:8px}
+
+.sku{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.sku .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.sku h3{font-size:16px;font-weight:600;line-height:1.25}
+.sku .meta{font-size:13px;color:var(--muted);margin:3px 0 10px}
+.sku .meta span+span{margin-left:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.grid4 small{display:block;color:var(--muted);font-size:12px}
+.grid4 .num{font-size:18px;font-weight:600}
+.weeks{display:flex;gap:6px;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.weeks span{flex:1;background:var(--neutral-bg);border-radius:8px;padding:3px 0;text-align:center}
+.weeks b{color:var(--ink);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}
+
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;padding:12px 4px 11px;font-size:14px;color:var(--muted);cursor:pointer;border-top:3px solid transparent}
+nav button[aria-current="page"]{color:var(--ink);font-weight:600;border-top-color:var(--bar)}
+.foot{font-size:12.5px;color:var(--muted);text-align:center;padding:4px 0 14px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Weekly production</h1>
+    <p id="sub">Loading sheet…</p>
+  </div>
+  <button id="refresh" aria-label="Refresh data" title="Refresh data">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</header>
+<div id="banner" hidden></div>
+<main id="view"><p class="empty">Loading the sheet…</p></main>
+<nav aria-label="Sections">
+  <button data-tab="overview" aria-current="page">Overview</button>
+  <button data-tab="plants">Plants</button>
+  <button data-tab="skus">SKUs</button>
+</nav>
+
+<script>
+/* ---------- Settings ---------- */
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRe9ySW1DpauwY6UvrlK8zJo39iSeAzySHAqdY5mu97FKN8Bik-rEfjJAsiTNXPqrq07SpyOWKgxOxs/pub?output=csv";
+const REFRESH_MS = 60000;           // app checks the sheet every minute
+const CACHE_KEY = "weekly_analyzer_v1";
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nf = (n, d = 0) => Number(n || 0).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const timeStr = t => new Date(t).toLocaleTimeString('en-IN', {hour: 'numeric', minute: '2-digit'});
+const SHORT = {
+  'VEETADAY INDUSTRIES PRIVATE LIMITED': 'Veetaday',
+  'RATTAN OIL MILLS': 'Rattan Oil Mills',
+  'STRAIGHT LINE FOOD PRODUCTS PRIVATE LIMITED': 'Straight Line',
+  'DEVARPAN FOODS PRIVATE LIMITED': 'Devarpan Foods'
+};
+const pn = p => {
+  if (SHORT[p.toUpperCase()]) return SHORT[p.toUpperCase()];
+  let s = p.replace(/\s*(private limited|pvt\.? ltd\.?)/i, '').trim();
+  if (s === s.toUpperCase() && s.length > 4) s = s.charAt(0) + s.slice(1).toLowerCase();
+  return s;
+};
+
+/* ---------- CSV parsing ---------- */
+function parseCSV(t) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ""; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function parseSheet(text) {
+  const rows = parseCSV(text);
+  const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const hi = rows.findIndex(r => r.some(c => norm(c) === 'S.No'));
+  if (hi < 0) throw new Error('Header row not found');
+  const h = rows[hi].map(norm);
+  const ix = n => h.indexOf(n);
+  ['Plant / CMU Name', 'Product Name', 'Month Plan (Tons)'].forEach(n => { if (ix(n) < 0) throw new Error('Column missing: ' + n); });
+  const g = (r, n) => r[ix(n)];
+  const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(/[,%\s₹]/g, '')); return isNaN(x) ? 0 : x; };
+  const out = [];
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const plant = norm(g(r, 'Plant / CMU Name'));
+    if (/^TOTAL/i.test(plant)) break;
+    if (!plant || !norm(g(r, 'Product Name'))) continue;
+    out.push({
+      plant, cat: norm(g(r, 'Category')), sku: norm(g(r, 'SKU Code')), name: norm(g(r, 'Product Name')),
+      mrp: num(g(r, 'MRP')),
+      planT: num(g(r, 'Month Plan (Tons)')), planC: num(g(r, 'Month Plan (Cases)')),
+      w: [1, 2, 3, 4].map(k => ({t: num(g(r, `W${k} Prod (Tons)`)), c: num(g(r, `W${k} Prod (Cases)`))})),
+      tillT: num(g(r, 'Till Date Prod (Tons)')), tillC: num(g(r, 'Till Date Prod (Cases)')),
+      gapT: num(g(r, 'Remaining Gap (Tons)')), gapC: num(g(r, 'Remaining Gap (Cases)')),
+      cartons: num(g(r, 'Rem. Cartons (Boxes)')), lam: num(g(r, 'Rem. Laminate (Kg)')),
+      balT: num(g(r, 'Bal. Cap (Tons)')), balC: num(g(r, 'Bal. Cap (Cases)'))
+    });
+  }
+  if (!out.length) throw new Error('No rows found');
+  return out;
+}
+
+/* ---------- State ---------- */
+let DATA = [], STAMP = 0;
+const state = {tab: 'overview', plant: 'ALL', cat: 'ALL', filter: 'planned', q: ''};
+
+/* ---------- Calculations ---------- */
+function paceNow() {
+  const d = new Date();
+  const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return d.getDate() / dim * 100;
+}
+function agg(rs) {
+  const a = {planT: 0, planC: 0, tillT: 0, tillC: 0, gapT: 0, gapC: 0, cartons: 0, lam: 0, balT: 0, n: rs.length, planned: 0, w: [0, 0, 0, 0]};
+  rs.forEach(r => {
+    a.planT += r.planT; a.planC += r.planC; a.tillT += r.tillT; a.tillC += r.tillC;
+    a.gapT += r.gapT; a.gapC += r.gapC; a.cartons += r.cartons; a.lam += r.lam; a.balT += r.balT;
+    if (r.planT > 0) a.planned++;
+    r.w.forEach((x, i) => a.w[i] += x.t);
+  });
+  a.ach = a.planT ? a.tillT / a.planT * 100 : 0;
+  return a;
+}
+const lamShort = r => r.planT > 0 && r.gapT > 0 && r.balT < r.gapT - 0.005;
+const cartShort = r => r.planT > 0 && r.gapC > 0 && r.cartons < r.gapC;
+function health(r) {
+  if (r.planT <= 0) return 'none';
+  const a = r.tillT / r.planT * 100;
+  if (a >= 100) return 'done';
+  return a >= paceNow() - 10 ? 'ok' : 'behind';
+}
+const groupBy = rs => { const m = new Map(); rs.forEach(r => { if (!m.has(r.plant)) m.set(r.plant, []); m.get(r.plant).push(r); }); return m; };
+
+/* ---------- Views ---------- */
+function overview() {
+  const a = agg(DATA), pace = paceNow();
+  const month = new Date().toLocaleString('en-IN', {month: 'long'});
+  const planned = DATA.filter(r => r.planT > 0);
+  const risky = planned.filter(r => r.gapT > 0 && (lamShort(r) || cartShort(r))).sort((x, y) => y.gapT - x.gapT);
+  const target = a.planT / 4;
+  const wmax = Math.max(target, ...a.w, 1);
+  const plants = [...groupBy(DATA)].map(([name, rs]) => ({name, a: agg(rs)})).filter(p => p.a.planT > 0).sort((x, y) => y.a.planT - x.a.planT);
+
+  let h = `<section class="hero">
+    <div><span class="num big">${nf(a.ach, 1)}</span><span class="num pct">%</span></div>
+    <p>${nf(a.tillT, 1)} of ${nf(a.planT, 0)} tons planned for ${month} produced</p>
+    <div class="bar" role="img" aria-label="Produced ${nf(a.ach,1)} percent, month ${nf(pace,0)} percent elapsed"><i style="width:${Math.min(a.ach, 100)}%"></i><b style="left:${Math.min(pace, 100)}%"></b></div>
+    <p class="small">The yellow mark is where production should be today (${nf(pace, 0)}% of the month gone).</p>
+  </section>`;
+
+  h += `<section><div class="kpis">
+    <div class="kpi"><small>Month plan</small><span class="num">${nf(a.planT, 0)}</span><span class="unit">tons</span></div>
+    <div class="kpi"><small>Produced so far</small><span class="num">${nf(a.tillT, 1)}</span><span class="unit">tons</span></div>
+    <div class="kpi"><small>Still to make</small><span class="num">${nf(a.gapT, 0)}</span><span class="unit">tons</span></div>
+    <div class="kpi"><small>SKUs with a plan</small><span class="num">${a.planned}</span><span class="unit">of ${a.n}</span></div>
+    <div class="kpi"><small>Carton stock</small><span class="num">${nf(a.cartons)}</span><span class="unit">boxes</span></div>
+    <div class="kpi"><small>Laminate stock</small><span class="num">${nf(a.lam)}</span><span class="unit">kg</span></div>
+  </div></section>`;
+
+  h += `<section class="card"><h2>Production by week</h2><p class="sub">Tons produced each week. The dashed line is an even weekly share of the plan.</p>
+    <div class="wkchart">
+      ${a.w.map(x => `<div class="wkcol"><i style="height:${x / wmax * 100}%"></i></div>`).join('')}
+      <div class="wkline" style="bottom:${target / wmax * 100}%"><span class="num">${nf(target, 0)} t</span></div>
+    </div>
+    <div class="wklabels">${a.w.map((x, i) => `<div><span class="num">${nf(x, 1)}</span>Week ${i + 1}</div>`).join('')}</div>
+  </section>`;
+
+  h += `<section class="card"><h2>Plants</h2><p class="sub">Produced against plan. The dark mark shows today’s pace.</p>
+    ${plants.map(p => `<div class="prow"><div class="hd"><span class="nm">${esc(pn(p.name))}</span><span class="vals"><span class="num">${nf(p.a.tillT, 1)}</span> of ${nf(p.a.planT, 0)} t</span></div>
+      <div class="bar"><i style="width:${Math.min(p.a.ach, 100)}%"></i><b style="left:${Math.min(pace, 100)}%"></b></div></div>`).join('') || '<p class="sub">No plant has a plan yet.</p>'}
+  </section>`;
+
+  h += `<section class="card"><h2>Material may run short</h2><p class="sub">Planned SKUs where laminate or cartons in stock won’t cover what is still to be made.</p>
+    ${risky.length ? risky.slice(0, 8).map(r => `<div class="alert"><h3>${esc(r.name)}</h3><p>${esc(pn(r.plant))}, plan ${nf(r.planT, 0)} t, still to make ${nf(r.gapT, 1)} t</p>
+      <div class="pills">${lamShort(r) ? `<span class="pill bad">Laminate covers ${nf(r.balT, 1)} of ${nf(r.gapT, 1)} t</span>` : ''}${cartShort(r) ? `<span class="pill warn">Cartons ${nf(r.cartons)} of ${nf(r.gapC)} needed</span>` : ''}</div></div>`).join('')
+      + (risky.length > 8 ? `<p class="sub" style="margin-top:10px">${risky.length - 8} more on the SKUs tab under Material short.</p>` : '')
+      : '<p class="sub">Every planned SKU has enough material in stock.</p>'}
+  </section>`;
+  return h + `<p class="foot">Reads the shared sheet automatically. Nothing here changes the sheet.</p>`;
+}
+
+function plantsView() {
+  const pace = paceNow();
+  const list = [...groupBy(DATA)].map(([name, rs]) => ({name, a: agg(rs)})).sort((x, y) => y.a.planT - x.a.planT || x.name.localeCompare(y.name));
+  return `<section><h2>Plants</h2><p class="sub">Tap a plant to see its SKUs.</p>` + list.map(p => {
+    const a = p.a;
+    return `<button class="pcard" data-plant="${esc(p.name)}">
+      <div class="hd"><h3>${esc(pn(p.name))}</h3>${a.planT > 0 ? `<span class="num ach">${nf(a.ach, 1)}%</span>` : '<span class="pill">No plan</span>'}</div>
+      ${a.planT > 0 ? `<div class="bar"><i style="width:${Math.min(a.ach, 100)}%"></i><b style="left:${Math.min(pace, 100)}%"></b></div>` : ''}
+      <div class="grid3">
+        <div><small>Plan</small><span class="num">${nf(a.planT, 0)} t</span></div>
+        <div><small>Produced</small><span class="num">${nf(a.tillT, 1)} t</span></div>
+        <div><small>SKUs planned</small><span class="num">${a.planned} of ${a.n}</span></div>
+        <div><small>Carton stock</small><span class="num">${nf(a.cartons)}</span></div>
+        <div><small>Laminate kg</small><span class="num">${nf(a.lam)}</span></div>
+        <div><small>Laminate covers</small><span class="num">${nf(a.balT, 0)} t</span></div>
+      </div></button>`;
+  }).join('') + `</section>`;
+}
+
+function skusShell() {
+  const plants = [...new Set(DATA.map(r => r.plant))];
+  const cats = [...new Set(DATA.map(r => r.cat).filter(Boolean))];
+  const chip = (k, l) => `<button class="chip" data-filter="${k}" aria-pressed="${state.filter === k}">${l}</button>`;
+  return `<div class="filters">
+    <input id="q" type="search" placeholder="Search product or SKU code" value="${esc(state.q)}" autocomplete="off">
+    <div class="row2">
+      <select id="fp" aria-label="Plant"><option value="ALL">All plants</option>${plants.map(p => `<option value="${esc(p)}"${state.plant === p ? ' selected' : ''}>${esc(pn(p))}</option>`).join('')}</select>
+      <select id="fc" aria-label="Category"><option value="ALL">All categories</option>${cats.map(c => `<option value="${esc(c)}"${state.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    </div>
+    <div class="chips">${chip('planned', 'Planned')}${chip('behind', 'Behind pace')}${chip('short', 'Material short')}${chip('all', 'All SKUs')}</div>
+    <p id="count"></p>
+  </div><div id="skuList"></div>`;
+}
+
+function skuCard(r) {
+  const st = health(r);
+  const pill = {done: ['good', 'Plan complete'], ok: ['good', 'On pace'], behind: ['bad', 'Behind pace'], none: ['', 'No plan']}[st];
+  const a = r.planT ? r.tillT / r.planT * 100 : 0;
+  return `<article class="sku">
+    <div class="hd"><h3>${esc(r.name)}</h3><span class="pill ${pill[0]}">${pill[1]}</span></div>
+    <p class="meta"><span>${esc(pn(r.plant))}</span><span>${esc(r.sku)}</span><span>MRP ₹${nf(r.mrp)}</span></p>
+    ${r.planT > 0 ? `
+    <div class="bar"><i style="width:${Math.min(a, 100)}%"></i><b style="left:${Math.min(paceNow(), 100)}%"></b></div>
+    <div class="grid4">
+      <div><small>Plan</small><span class="num">${nf(r.planT, 1)} t</span></div>
+      <div><small>Cases</small><span class="num">${nf(r.planC)}</span></div>
+      <div><small>Produced</small><span class="num">${nf(r.tillT, 1)} t</span></div>
+      <div><small>To make</small><span class="num">${nf(r.gapT, 1)} t</span></div>
+    </div>
+    <div class="weeks">${r.w.map((x, i) => `<span>W${i + 1} <b>${nf(x.t, 1)}</b></span>`).join('')}</div>` : ''}
+    <div class="pills">
+      <span class="pill">Cartons ${nf(r.cartons)}</span>
+      <span class="pill">Laminate ${nf(r.lam)} kg</span>
+      <span class="pill">Covers ${nf(r.balT, 1)} t</span>
+      ${lamShort(r) ? '<span class="pill bad">Laminate short</span>' : ''}
+      ${cartShort(r) ? '<span class="pill warn">Cartons short</span>' : ''}
+    </div></article>`;
+}
+
+function updateSkuList() {
+  const q = state.q.trim().toLowerCase();
+  let rs = DATA.filter(r =>
+    (state.plant === 'ALL' || r.plant === state.plant) &&
+    (state.cat === 'ALL' || r.cat === state.cat) &&
+    (!q || r.name.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q)) &&
+    (state.filter === 'all' ||
+      (state.filter === 'planned' && r.planT > 0) ||
+      (state.filter === 'behind' && health(r) === 'behind') ||
+      (state.filter === 'short' && r.planT > 0 && r.gapT > 0 && (lamShort(r) || cartShort(r)))));
+  rs.sort((x, y) => (y.planT > 0) - (x.planT > 0) || y.gapT - x.gapT || x.plant.localeCompare(y.plant));
+  $('#count').textContent = `${rs.length} SKU${rs.length === 1 ? '' : 's'}`;
+  $('#skuList').innerHTML = rs.length ? rs.map(skuCard).join('') : '<p class="empty">No SKUs match these filters.</p>';
+}
+
+/* ---------- Render + events ---------- */
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === state.tab ? 'page' : 'false'));
+  if (!DATA.length) return;
+  if (state.tab === 'skus' && $('#skuList') && document.activeElement && document.activeElement.id === 'q') { updateSkuList(); return; }
+  const y = window.scrollY, v = $('#view');
+  if (state.tab === 'overview') v.innerHTML = overview();
+  else if (state.tab === 'plants') v.innerHTML = plantsView();
+  else { v.innerHTML = skusShell(); updateSkuList(); }
+  window.scrollTo(0, y);
+}
+function go(tab) { state.tab = tab; window.scrollTo(0, 0); render(); }
+
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
+$('#view').addEventListener('click', e => {
+  const p = e.target.closest('[data-plant]');
+  if (p) { state.plant = p.dataset.plant; state.filter = 'all'; state.q = ''; go('skus'); return; }
+  const c = e.target.closest('[data-filter]');
+  if (c) { state.filter = c.dataset.filter; render(); }
+});
+$('#view').addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; updateSkuList(); } });
+$('#view').addEventListener('change', e => {
+  if (e.target.id === 'fp') { state.plant = e.target.value; updateSkuList(); }
+  if (e.target.id === 'fc') { state.cat = e.target.value; updateSkuList(); }
+});
+$('#refresh').addEventListener('click', () => load());
+
+/* ---------- Loading ---------- */
+function setBanner(msg) { const b = $('#banner'); b.textContent = msg || ''; b.hidden = !msg; }
+function updateSub() { $('#sub').textContent = STAMP ? `Synced at ${timeStr(STAMP)}` : 'Loading sheet…'; }
+
+async function load() {
+  const btn = $('#refresh'); btn.classList.add('spin');
+  try {
+    const res = await fetch(CSV_URL + '&t=' + Date.now(), {cache: 'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    DATA = parseSheet(text); STAMP = Date.now();
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({t: STAMP, text})); } catch (e) {}
+    setBanner('');
+  } catch (err) {
+    setBanner(DATA.length
+      ? `Can’t reach the sheet right now. Showing the data from ${timeStr(STAMP)}.`
+      : 'Can’t reach the sheet. Check your internet connection, then tap refresh.');
+  }
+  btn.classList.remove('spin');
+  updateSub(); render();
+}
+
+(function init() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (c && c.text) { DATA = parseSheet(c.text); STAMP = c.t; updateSub(); render(); }
+  } catch (e) {}
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - STAMP > 20000) load(); });
+})();
+</script>
+</body>
+</html>
